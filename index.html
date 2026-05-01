@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Note Chain Reader</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  background: #0f0a1e;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 16px 40px;
+}
+h1 { font-family: Georgia, serif; font-size: 28px; color: #f8fafc; line-height: 1.1; }
+button { font-family: inherit; cursor: pointer; border: none; transition: transform .15s, background .15s; }
+button:hover:not(:disabled) { transform: scale(1.06); }
+button:disabled { cursor: default; }
+#header { text-align: center; margin-bottom: 20px; }
+#header .sub { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+
+/* Level selector */
+#levels { display: flex; gap: 8px; margin-bottom: 14px; width: 100%; max-width: 388px; }
+.lvl-btn {
+  flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 13px;
+  font-weight: 700; border: 2px solid #2d2060; background: #1e1640; color: #94a3b8;
+}
+.lvl-btn.active { color: white; }
+
+/* Clef switcher */
+#row2 { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 388px; margin-bottom: 10px; }
+#row2 .desc { font-size: 12px; color: #94a3b8; }
+#clef-btns { display: flex; gap: 6px; }
+.clef-btn { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #1e1640; color: #94a3b8; border: 1px solid #2d2060; }
+.clef-btn.active { color: white; }
+
+/* Staff card */
+#staff-card {
+  background: #fffdf7; border-radius: 20px; padding: 12px 10px 6px;
+  margin-bottom: 14px; width: 100%; max-width: 388px; position: relative;
+}
+#feedback-flash { position: absolute; top: 10px; right: 14px; font-size: 26px; display: none; z-index: 2; }
+#staff-card svg { display: block; overflow: visible; width: 100%; height: 170px; }
+#dots { display: flex; justify-content: center; gap: 8px; padding: 6px 0 4px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #d1d5db; transition: background .15s; }
+
+/* Stopwatch */
+#watch {
+  background: #1e1640; border-radius: 14px; padding: 10px 24px;
+  margin-bottom: 14px; width: 100%; max-width: 388px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.watch-label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+#elapsed { font-family: Georgia, serif; font-size: 28px; color: #475569; line-height: 1.2; }
+#best-time { font-family: Georgia, serif; font-size: 18px; color: #f59e0b; }
+#new-best { font-size: 10px; color: #f59e0b; font-weight: 700; display: none; }
+
+/* Note buttons */
+#note-btns { display: grid; grid-template-columns: repeat(7,1fr); gap: 7px; margin-bottom: 14px; width: 100%; max-width: 388px; }
+.note-btn {
+  padding: 15px 0; border-radius: 12px; font-size: 20px;
+  font-weight: 700; font-family: Georgia, serif; color: white;
+}
+.note-btn:disabled { background: #1e1640 !important; color: #334155 !important; box-shadow: none !important; }
+
+/* Next button */
+#next-btn {
+  display: none; padding: 13px 44px; border-radius: 28px;
+  font-size: 15px; font-weight: 700; color: white;
+  margin-bottom: 18px;
+}
+
+/* Score bar */
+#score-bar {
+  background: #1e1640; border-radius: 16px; padding: 12px 20px;
+  display: flex; gap: 0; width: 100%; max-width: 388px; margin-bottom: 14px;
+}
+.stat { flex: 1; text-align: center; }
+.stat-val { font-family: Georgia, serif; font-size: 20px; font-weight: 700; }
+.stat-lbl { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Import/Export toolbar */
+#io-bar {
+  display: flex; gap: 8px; margin-bottom: 14px; width: 100%; max-width: 388px;
+}
+.io-btn {
+  flex: 1; padding: 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
+  background: #1e1640; color: #94a3b8; border: 1.5px solid #2d2060;
+}
+.io-btn:hover { background: #2d2060; color: #f1f5f9; }
+#io-status { font-size: 11px; color: #64748b; text-align: center; margin-top: -8px; margin-bottom: 8px; height: 16px; }
+
+@keyframes popIn { 0%{transform:scale(.4);opacity:0} 70%{transform:scale(1.2)} 100%{transform:scale(1);opacity:1} }
+.pop { animation: popIn .25s ease; }
+</style>
+</head>
+<body>
+<div id="header">
+  <div class="sub" id="header-sub">Sight-Reading Trainer</div>
+  <h1>Note Chain Reader</h1>
+</div>
+
+<div id="levels">
+  <button class="lvl-btn" data-key="easy">Easy</button>
+  <button class="lvl-btn" data-key="medium">Medium</button>
+  <button class="lvl-btn" data-key="hard">Hard</button>
+</div>
+
+<div id="row2">
+  <span class="desc" id="lv-desc"></span>
+  <div id="clef-btns"></div>
+</div>
+
+<div id="staff-card">
+  <div id="feedback-flash"></div>
+  <svg id="staff-svg" viewBox="0 0 360 170"></svg>
+  <div id="dots">
+    <div class="dot" id="d0"></div><div class="dot" id="d1"></div>
+    <div class="dot" id="d2"></div><div class="dot" id="d3"></div>
+  </div>
+</div>
+
+<div id="watch">
+  <div>
+    <div class="watch-label" id="watch-label">Stopwatch</div>
+    <div id="elapsed">0.0s</div>
+  </div>
+  <div style="text-align:right">
+    <div class="watch-label">Best</div>
+    <div id="best-time">—</div>
+    <div id="new-best">New best!</div>
+  </div>
+</div>
+
+<div id="note-btns"></div>
+<button id="next-btn">Next Round →</button>
+
+<div id="score-bar">
+  <div class="stat"><div class="stat-val" id="s-pct">0%</div><div class="stat-lbl">accuracy</div></div>
+  <div class="stat"><div class="stat-val" id="s-cor">0</div><div class="stat-lbl">correct</div></div>
+  <div class="stat"><div class="stat-val" id="s-tot">0</div><div class="stat-lbl">notes</div></div>
+  <div class="stat"><div class="stat-val" id="s-rnd">0</div><div class="stat-lbl">rounds</div></div>
+</div>
+
+<div id="io-bar">
+  <button class="io-btn" id="export-btn">Export backup</button>
+  <button class="io-btn" id="import-btn">Import backup</button>
+  <button class="io-btn" id="reset-btn">Reset stats</button>
+</div>
+<div id="io-status"></div>
+<input type="file" id="import-file" accept=".json" style="display:none" />
+
+<script>
+const STORAGE_KEY = "noteChainData_v1";
+
+const ALL_TREBLE = [
+  {label:"C",sp:-2},{label:"D",sp:-1},{label:"E",sp:0},{label:"F",sp:1},
+  {label:"G",sp:2},{label:"A",sp:3},{label:"B",sp:4},{label:"C",sp:5},
+  {label:"D",sp:6},{label:"E",sp:7},{label:"F",sp:8},{label:"G",sp:9},
+  {label:"A",sp:10},{label:"B",sp:11},{label:"C",sp:12}
+];
+
+const ALL_BASS = [
+  {label:"E",sp:-2},{label:"F",sp:-1},{label:"G",sp:0},{label:"A",sp:1},
+  {label:"B",sp:2},{label:"C",sp:3},{label:"D",sp:4},{label:"E",sp:5},
+  {label:"F",sp:6},{label:"G",sp:7},{label:"A",sp:8},{label:"B",sp:9},
+  {label:"C",sp:10},{label:"D",sp:11},{label:"E",sp:12}
+];
+
+const LEVELS = {
+  easy: {
+    label:"Easy", desc:"Treble C–G · Middle C zone · steps & skips",
+    accent:"#2e7d32", clefs:["treble"], tPool:ALL_TREBLE.slice(0,5), bPool:[], minI:1, maxI:2
+  },
+  medium: {
+    label:"Medium", desc:"Both clefs · staff notes + nearby ledger notes",
+    accent:"#e65100", clefs:["treble","bass"], tPool:ALL_TREBLE.slice(0,11), bPool:ALL_BASS.slice(0,11), minI:1, maxI:4
+  },
+  hard: {
+    label:"Hard", desc:"Full range · ledger lines · steps to octaves",
+    accent:"#6a1b9a", clefs:["treble","bass"], tPool:ALL_TREBLE, bPool:ALL_BASS, minI:1, maxI:7
+  }
+};
+
+const NOTE_LETTERS = ["C","D","E","F","G","A","B"];
+const STAFF_TOP = 48, LINE_GAP = 15;
+function noteY(sp) { return STAFF_TOP + 4*LINE_GAP - sp*(LINE_GAP/2); }
+function fmtTime(ms) {
+  if (!ms && ms !== 0) return "—";
+  const s = ms/1000, m = Math.floor(s/60);
+  const sec = (s%60).toFixed(1);
+  return m > 0 ? `${m}:${String(sec).padStart(4,"0")}` : `${sec}s`;
+}
+
+let persist = { bestTimes:{}, correct:0, total:0, rounds:0 };
+function loadPersist() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === "object") persist = {...persist, ...p};
+    }
+  } catch(e) { console.warn("localStorage unavailable:", e); }
+}
+function savePersist() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); }
+  catch(e) { console.warn("localStorage save failed:", e); }
+}
+loadPersist();
+
+let levelKey = "easy", clef = "treble";
+let notes = [], activeIndex = 0, answers = {}, roundDone = false;
+let timerInterval = null, startMs = 0, elapsedMs = 0, roundTimeMs = null;
+
+function bestKey() { return `${levelKey}-${clef}`; }
+
+function generateChain(p, minI, maxI) {
+  if (!p || p.length < 2) return [];
+  let idx = Math.floor(Math.random() * p.length);
+  const chain = [p[idx]];
+  for (let i=1; i<4; i++) {
+    const interval = minI + Math.floor(Math.random() * (maxI-minI+1));
+    const dir = Math.random() > .5 ? 1 : -1;
+    let next = idx + dir*interval;
+    if (next < 0 || next >= p.length) next = idx - dir*interval;
+    next = Math.max(0, Math.min(p.length-1, next));
+    idx = next;
+    chain.push(p[idx]);
+  }
+  return chain;
+}
+
+function startTimer() {
+  startMs = Date.now(); elapsedMs = 0;
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    elapsedMs = Date.now() - startMs;
+    renderWatch();
+  }, 80);
+  document.getElementById("watch-label").textContent = "Timing…";
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  roundTimeMs = Date.now() - startMs;
+  elapsedMs = roundTimeMs;
+  const bk = bestKey();
+  const prev = persist.bestTimes[bk];
+  const isNew = !prev || roundTimeMs < prev;
+  if (isNew) persist.bestTimes[bk] = roundTimeMs;
+  savePersist();
+  document.getElementById("watch-label").textContent = "Round time";
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  elapsedMs = 0; roundTimeMs = null;
+  document.getElementById("watch-label").textContent = "Stopwatch";
+}
+
+function renderWatch() {
+  const el = document.getElementById("elapsed");
+  const lv = LEVELS[levelKey];
+  el.textContent = fmtTime(roundTimeMs != null ? roundTimeMs : elapsedMs);
+  el.style.color = roundTimeMs != null ? lv.accent : elapsedMs > 0 ? "#f1f5f9" : "#475569";
+  const best = persist.bestTimes[bestKey()];
+  document.getElementById("best-time").textContent = best ? fmtTime(best) : "—";
+  const nb = document.getElementById("new-best");
+  nb.style.display = (roundTimeMs && best && roundTimeMs <= best) ? "block" : "none";
+}
+
+function renderDots() {
+  [0,1,2,3].forEach(i => {
+    const d = document.getElementById("d"+i);
+    const done = answers[i] !== undefined;
+    const ok = done && answers[i] === notes[i]?.label;
+    const lv = LEVELS[levelKey];
+    d.style.background = done ? (ok ? "#16a34a" : "#dc2626") :
+      (i === activeIndex && !roundDone ? lv.accent : "#d1d5db");
+    d.style.border = (i === activeIndex && !done && !roundDone) ? `2px solid ${lv.accent}` : "none";
+  });
+}
+
+function renderScore() {
+  const pct = persist.total > 0 ? Math.round(persist.correct / persist.total * 100) : 0;
+  document.getElementById("s-pct").textContent = pct + "%";
+  document.getElementById("s-cor").textContent = persist.correct;
+  document.getElementById("s-tot").textContent = persist.total;
+  document.getElementById("s-rnd").textContent = persist.rounds;
+}
+
+function renderNoteButtons() {
+  const lv = LEVELS[levelKey];
+  const container = document.getElementById("note-btns");
+  container.innerHTML = "";
+  const disabled = roundDone || answers[activeIndex] !== undefined;
+  NOTE_LETTERS.forEach(l => {
+    const b = document.createElement("button");
+    b.className = "note-btn";
+    b.textContent = l;
+    b.disabled = disabled;
+    b.style.background = disabled ? "#1e1640" : lv.accent;
+    b.style.boxShadow = disabled ? "none" : `0 4px 12px ${lv.accent}55`;
+    b.addEventListener("click", () => handleAnswer(l));
+    container.appendChild(b);
+  });
+}
+
+function renderLevelUI() {
+  const lv = LEVELS[levelKey];
+  document.getElementById("header-sub").style.color = lv.accent;
+  document.querySelectorAll(".lvl-btn").forEach(b => {
+    const k = b.dataset.key, active = k === levelKey, def = LEVELS[k];
+    b.classList.toggle("active", active);
+    b.style.background = active ? def.accent : "#1e1640";
+    b.style.borderColor = active ? def.accent : "#2d2060";
+    b.style.color = active ? "white" : "#94a3b8";
+  });
+  document.getElementById("lv-desc").textContent = lv.desc;
+  document.getElementById("next-btn").style.background = lv.accent;
+  document.getElementById("next-btn").style.boxShadow = `0 6px 20px ${lv.accent}55`;
+
+  const cb = document.getElementById("clef-btns");
+  cb.innerHTML = "";
+  if (lv.clefs.length > 1) {
+    lv.clefs.forEach(c => {
+      const b = document.createElement("button");
+      b.className = "clef-btn" + (c === clef ? " active" : "");
+      b.textContent = c === "treble" ? "𝄞 Treble" : "𝄢 Bass";
+      if (c === clef) {
+        b.style.background = lv.accent;
+        b.style.color = "white";
+      }
+      b.addEventListener("click", () => { clef = c; newRound(); });
+      cb.appendChild(b);
+    });
+  }
+}
+
+function renderStaff() {
+  const svg = document.getElementById("staff-svg");
+  const lv = LEVELS[levelKey];
+  const W = 360;
+  const noteStartX = 78, noteSpacing = 62;
+  const lineYs = Array.from({length:5}, (_,i) => STAFF_TOP + i*LINE_GAP);
+  const clefSym = clef === "treble" ? "𝄞" : "𝄢";
+  const clefY = clef === "treble" ? STAFF_TOP + LINE_GAP*3.45 : STAFF_TOP + LINE_GAP*2.6;
+  const clefFs = clef === "treble" ? 58 : 44;
+  let html = "";
+
+  lineYs.forEach(y => {
+    html += `<line x1="20" y1="${y}" x2="${W-12}" y2="${y}" stroke="#1a1035" stroke-width="1.5"/>`;
+  });
+
+  html += `<text x="22" y="${clefY}" font-size="${clefFs}" fill="#1a1035" font-family="Georgia, serif">${clefSym}</text>`;
+
+  notes.forEach((note, idx) => {
+    const x = noteStartX + idx*noteSpacing;
+    const y = noteY(note.sp);
+    const answered = answers[idx];
+    const correct = answered === note.label;
+    const isActive = activeIndex === idx && answered === undefined && !roundDone;
+    const strokeCol = answered ? (correct ? "#15803d" : "#dc2626") : isActive ? lv.accent : "#334155";
+    const fillCol = answered ? (correct ? "#dcfce7" : "#fee2e2") : isActive ? lv.accent + "33" : "#fffdf7";
+
+    // Ledger lines: staff lines are sp 0,2,4,6,8.
+    // Below staff: draw even sp lines -2, -4...
+    // Above staff: draw even sp lines 10, 12...
+    for (let ledger = -2; ledger >= note.sp; ledger -= 2) {
+      html += `<line x1="${x-14}" y1="${noteY(ledger)}" x2="${x+14}" y2="${noteY(ledger)}" stroke="${strokeCol}" stroke-width="1.4"/>`;
+    }
+    for (let ledger = 10; ledger <= note.sp; ledger += 2) {
+      html += `<line x1="${x-14}" y1="${noteY(ledger)}" x2="${x+14}" y2="${noteY(ledger)}" stroke="${strokeCol}" stroke-width="1.4"/>`;
+    }
+
+    if (isActive) {
+      html += `<ellipse cx="${x}" cy="${y}" rx="15" ry="11" fill="none" stroke="${lv.accent}" stroke-width="2"/>`;
+    }
+
+    html += `<ellipse cx="${x}" cy="${y}" rx="9.5" ry="6.8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" transform="rotate(-18 ${x} ${y})"/>`;
+    html += `<line x1="${x+9.5}" y1="${y}" x2="${x+9.5}" y2="${y-34}" stroke="${strokeCol}" stroke-width="2"/>`;
+
+    if (answered) {
+      html += `<text x="${x}" y="${y+28}" text-anchor="middle" font-size="12" font-weight="700" fill="${strokeCol}" font-family="Georgia, serif">${answered}</text>`;
+    }
+
+    html += `<text x="${x}" y="${STAFF_TOP-14}" text-anchor="middle" font-size="10" fill="${isActive ? lv.accent : "#94a3b8"}" font-weight="700">${idx+1}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function renderAll() {
+  renderLevelUI();
+  renderStaff();
+  renderDots();
+  renderWatch();
+  renderNoteButtons();
+  renderScore();
+  document.getElementById("staff-card").style.boxShadow =
+    `0 0 0 3px ${LEVELS[levelKey].accent}33, 0 8px 32px rgba(0,0,0,0.4)`;
+}
+
+function newRound() {
+  const lv = LEVELS[levelKey];
+  if (!lv.clefs.includes(clef)) clef = "treble";
+  const p = clef === "treble" ? lv.tPool : lv.bPool;
+  notes = generateChain(p, lv.minI, lv.maxI);
+  activeIndex = 0; answers = {}; roundDone = false;
+  resetTimer();
+  document.getElementById("next-btn").style.display = "none";
+  document.getElementById("feedback-flash").style.display = "none";
+  renderAll();
+}
+
+function handleAnswer(letter) {
+  if (roundDone || answers[activeIndex] !== undefined) return;
+  if (!timerInterval && activeIndex === 0) startTimer();
+
+  const correct = letter === notes[activeIndex].label;
+  answers[activeIndex] = letter;
+  persist.correct += correct ? 1 : 0;
+  persist.total += 1;
+  savePersist();
+
+  const ff = document.getElementById("feedback-flash");
+  ff.textContent = correct ? "✓" : "×";
+  ff.style.color = correct ? "#16a34a" : "#dc2626";
+  ff.style.display = "block";
+  ff.classList.remove("pop"); void ff.offsetWidth; ff.classList.add("pop");
+
+  renderStaff(); renderDots(); renderScore(); renderNoteButtons();
+
+  setTimeout(() => {
+    ff.style.display = "none";
+    if (activeIndex < 3) {
+      activeIndex++;
+      renderStaff(); renderDots(); renderNoteButtons();
+    } else {
+      stopTimer();
+      persist.rounds++;
+      savePersist();
+      roundDone = true;
+      document.getElementById("next-btn").style.display = "block";
+      renderStaff(); renderDots(); renderNoteButtons(); renderWatch(); renderScore();
+    }
+  }, 600);
+}
+
+document.querySelectorAll(".lvl-btn").forEach(b => {
+  b.addEventListener("click", () => { levelKey = b.dataset.key; newRound(); });
+});
+document.getElementById("next-btn").addEventListener("click", newRound);
+
+function setStatus(msg, ok=true) {
+  const el = document.getElementById("io-status");
+  el.textContent = msg; el.style.color = ok ? "#4ade80" : "#f87171";
+  setTimeout(() => el.textContent = "", 3500);
+}
+
+document.getElementById("export-btn").addEventListener("click", () => {
+  const data = JSON.stringify({...persist, exportedAt: new Date().toISOString()}, null, 2);
+  const blob = new Blob([data], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `note-chain-backup-${Date.now()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+  setStatus("✓ Backup exported");
+});
+
+document.getElementById("import-btn").addEventListener("click", () => {
+  document.getElementById("import-file").click();
+});
+
+document.getElementById("import-file").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (typeof parsed.correct !== "number" || typeof parsed.total !== "number") {
+        throw new Error("Invalid backup");
+      }
+      persist = { bestTimes:{}, correct:0, total:0, rounds:0, ...parsed };
+      delete persist.exportedAt;
+      savePersist();
+      renderScore(); renderWatch();
+      setStatus("✓ Backup imported");
+    } catch(err) {
+      setStatus("✗ Invalid backup file", false);
+    }
+    e.target.value = "";
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById("reset-btn").addEventListener("click", () => {
+  if (!confirm("Reset all stats and best times?")) return;
+  persist = {bestTimes:{}, correct:0, total:0, rounds:0};
+  savePersist(); renderScore(); renderWatch();
+  setStatus("Stats reset");
+});
+
+newRound();
+</script>
+</body>
+</html>
